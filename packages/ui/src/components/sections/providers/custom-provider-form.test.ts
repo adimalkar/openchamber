@@ -945,4 +945,22 @@ describe('custom model prices', () => {
     expect(save(baseForm({ models: [baseModel({ inputPrice: '0', outputPrice: '1e-1', cacheWritePrice: '0,15' })] })).result?.config.models['model-a'].cost)
       .toEqual({ input: 0, output: 0.1, cache: { write: 0.15 } });
   });
+
+  test('Find models fills the prices a gateway publishes, and saving writes them', () => {
+    const [priced, plain] = modelDiscoveryResponseSchema.parse({
+      models: [
+        { id: 'gw-chat', name: 'Gateway Chat', cost: { input: 0.15, output: 0.47, cache: { read: 0.016, write: 0.2 } } },
+        { id: 'gw-mini', name: 'Gateway Mini', metadata: { providerID: 'openai', modelID: 'gw-mini' } },
+      ],
+    }).models.map(modelRowFromDiscovery);
+    const form = baseForm({ models: [priced, plain] });
+    expect(pricesOf(form)).toEqual([
+      { inputPrice: '0.15', outputPrice: '0.47', cacheReadPrice: '0.016', cacheWritePrice: '0.2', saved: false },
+      { inputPrice: '', outputPrice: '', cacheReadPrice: '', cacheWritePrice: '', saved: false },
+    ]);
+    expect(form.models.map((model) => model.metadataSource)).toEqual(['provider-api', 'models.dev']);
+    const models = save(form).result?.config.models;
+    expect(models?.['gw-chat'].cost).toEqual({ input: 0.15, output: 0.47, cache: { read: 0.016, write: 0.2 } });
+    expect(models?.['gw-mini']).not.toHaveProperty('cost');
+  });
 });

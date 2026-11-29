@@ -11,6 +11,16 @@ export const editableCapabilities = (capabilities: { input?: string[]; output?: 
 
 type ReportedCapabilities = { tools?: boolean; input?: string[]; output?: string[] };
 
+export type KnownCapabilities = { tools: boolean; input: boolean; output: boolean };
+
+export const NO_KNOWN_CAPABILITIES: KnownCapabilities = { tools: false, input: false, output: false };
+
+export const knownCapabilitiesOf = (capabilities: ReportedCapabilities | undefined): KnownCapabilities => ({
+  tools: capabilities?.tools !== undefined,
+  input: capabilities?.input !== undefined,
+  output: capabilities?.output !== undefined,
+});
+
 export const resolveDiscoveredCapabilities = (provider: ReportedCapabilities | undefined, catalog: ReportedCapabilities | undefined) => ({
   tools: provider?.tools ?? catalog?.tools,
   input: provider?.input ?? catalog?.input,

@@ -14,7 +14,7 @@ export const storedCapabilitiesSchema = z.object({
   output: z.array(z.string()).optional(),
 });
 
-const storedPriceSchema = z.object({
+export const storedPriceSchema = z.object({
   tier: z.record(z.string(), z.unknown()).optional(),
   input: z.number().optional(),
   output: z.number().optional(),

@@ -18,17 +18,23 @@ export const NO_PRICES: ModelPrices = { inputPrice: '', outputPrice: '', cacheRe
 
 const priceText = (value: number | undefined): string => (value === undefined ? '' : String(value));
 
+const priceFields = (price: Partial<ModelPrice>) => ({
+  inputPrice: priceText(price.input),
+  outputPrice: priceText(price.output),
+  cacheReadPrice: priceText(price.cache?.read),
+  cacheWritePrice: priceText(price.cache?.write),
+});
+
 export function readStoredPrices(cost: StoredCost | undefined, modelID: string): ModelPrices {
   const base = Array.isArray(cost) ? cost.find((entry) => !entry.tier) : (cost?.tier ? undefined : cost);
   if (!base) return NO_PRICES;
-  const fields = {
-    inputPrice: priceText(base.input),
-    outputPrice: priceText(base.output),
-    cacheReadPrice: priceText(base.cache?.read),
-    cacheWritePrice: priceText(base.cache?.write),
-  };
+  const fields = priceFields(base);
   return { ...fields, savedPrices: { ...fields, modelID } };
 }
+
+export const discoveredPrices = (cost: Partial<ModelPrice> | undefined): ModelPrices => (
+  cost ? { ...priceFields(cost), savedPrices: null } : NO_PRICES
+);
 
 const pricesUntouched = (model: ModelNumbers): boolean => (
   model.savedPrices !== null

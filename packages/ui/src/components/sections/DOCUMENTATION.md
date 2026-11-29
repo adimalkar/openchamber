@@ -264,6 +264,11 @@ entry (the one without `tier`); a new base price keeps the tiers, a lone tier
 included, and clearing removes them all. There is no tier
 editor (a maintainer decision). The row's number fields, limits and prices,
 are parsed, checked and turned into config in `providers/model-numbers.ts`.
+Find models fills a new row's prices from the `cost` the gateway's `/models`
+publishes, as unsaved edits, so saving writes them; a models.dev match never
+fills them, for the same reason the row never shows a resolved price. A row
+already in the form keeps its prices. A published price alone marks the row as
+filled in from the provider.
 
 Custom-provider icons are OpenChamber profile preferences, keyed by provider
 ID. They are not written into OpenCode config because OpenCode has no provider

@@ -12,6 +12,7 @@ import type {} from './dependency-contracts.js';
 
 export type DiscoveredModelLimit = { context?: number; output?: number };
 export type DiscoveredModelCapabilities = { tools?: boolean; input?: string[]; output?: string[] };
+export type DiscoveredModelPrice = { input: number; output: number; cache?: { read?: number; write?: number } };
 export type DiscoveredModelMetadata = {
   providerID: string;
   modelID: string;
@@ -24,6 +25,7 @@ export type DiscoveredModel = {
   name: string;
   limit?: DiscoveredModelLimit;
   capabilities?: DiscoveredModelCapabilities;
+  cost?: DiscoveredModelPrice;
   metadataMatch?: 'exact' | 'ambiguous' | 'none' | 'unavailable';
   metadata?: DiscoveredModelMetadata;
   metadataCandidates?: DiscoveredModelMetadata[];
@@ -118,8 +120,19 @@ const providerModelSchema = z.union([
       output: z.unknown().optional(),
       tools: z.unknown().optional(),
     }).passthrough().optional().catch(undefined),
+    cost: z.unknown().optional(),
   }).passthrough(),
 ]);
+const price = z.number().finite().nonnegative().nullish();
+const providerCostSchema = z.object({
+  input: z.number().finite().nonnegative(),
+  output: z.number().finite().nonnegative(),
+  cache: z.object({ read: price, write: price }).passthrough().nullish(),
+  cacheRead: price,
+  cache_read: price,
+  cacheWrite: price,
+  cache_write: price,
+}).passthrough();
 const providerResponseSchema = z.union([
   z.array(z.unknown()),
   z.object({ data: z.array(z.unknown()) }).passthrough().transform((payload) => payload.data),
@@ -172,6 +185,18 @@ const buildCapabilities = (input: string[] | undefined, output: string[] | undef
   withOptional(capabilities, 'input', input === undefined ? undefined : toModelModalities(input));
   withOptional(capabilities, 'output', output === undefined ? undefined : toModelModalities(output));
   return capabilities;
+};
+
+const buildCost = <Value>(value: Value) => {
+  const parsed = providerCostSchema.safeParse(value);
+  if (!parsed.success) return undefined;
+  const raw = parsed.data;
+  const cost: DiscoveredModelPrice = { input: raw.input, output: raw.output };
+  const cache: NonNullable<DiscoveredModelPrice['cache']> = {};
+  withOptional(cache, 'read', raw.cacheRead ?? raw.cache_read ?? raw.cache?.read ?? undefined);
+  withOptional(cache, 'write', raw.cacheWrite ?? raw.cache_write ?? raw.cache?.write ?? undefined);
+  if (Object.keys(cache).length > 0) cost.cache = cache;
+  return cost;
 };
 
 const withOptional = <Target, Key extends keyof Target>(target: Target, key: Key, value: Target[Key]) => {
@@ -342,6 +367,7 @@ const normalizeProviderModel = <Value>(value: Value) => {
     optionalStringList(raw.capabilities?.output) ?? optionalStringList(raw.modalities?.output),
     optionalBoolean(raw.capabilities?.tools) ?? optionalBoolean(raw.supports_tool_call),
   ));
+  withOptional(model, 'cost', buildCost(raw.cost));
   return model;
 };
 

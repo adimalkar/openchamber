@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { editableCapabilities, resolveDiscoveredCapabilities } from './model-capabilities';
+import { editableCapabilities, knownCapabilitiesOf, NO_KNOWN_CAPABILITIES, resolveDiscoveredCapabilities, type KnownCapabilities } from './model-capabilities';
 import type { Model } from '@/lib/opencode/model';
 import type { CustomProviderIcon } from '@/lib/customProviderIcons';
-import { storedCapabilitiesSchema, storedCostSchema, storedLimitSchema, storedVariantsSchema, type InheritedCanonical, type StoredCost, type StoredProviderSource } from './stored-provider-entry';
-import { modelNumberConfig, modelNumberErrors, NO_PRICES, readStoredPrices, type ModelNumberErrors, type ModelPrice, type ModelPrices } from './model-numbers';
+import { storedCapabilitiesSchema, storedCostSchema, storedLimitSchema, storedPriceSchema, storedVariantsSchema, type InheritedCanonical, type StoredCost, type StoredProviderSource } from './stored-provider-entry';
+import { discoveredPrices, modelNumberConfig, modelNumberErrors, NO_PRICES, readStoredPrices, type ModelNumberErrors, type ModelPrice, type ModelPrices } from './model-numbers';
 
 export { storedProviderEntrySchema, type StoredProviderSource } from './stored-provider-entry';
 
@@ -44,15 +44,6 @@ export type ModelRow = {
   variants: string;
   savedVariants?: Record<string, ModelVariantOverlay>;
 } & ModelPrices;
-
-export type KnownCapabilities = { tools: boolean; input: boolean; output: boolean };
-
-const NO_KNOWN_CAPABILITIES: KnownCapabilities = { tools: false, input: false, output: false };
-const knownCapabilitiesOf = (capabilities: { tools?: boolean; input?: string[]; output?: string[] } | undefined): KnownCapabilities => ({
-  tools: capabilities?.tools !== undefined,
-  input: capabilities?.input !== undefined,
-  output: capabilities?.output !== undefined,
-});
 
 export type HeaderRow = {
   row: string;
@@ -221,6 +212,7 @@ const discoveredModelSchema = z.object({
   name: z.string(),
   limit: discoveredLimitSchema.optional(),
   capabilities: storedCapabilitiesSchema.optional(),
+  cost: storedPriceSchema.optional(),
   metadata: z.object({
     providerID: z.string(),
     modelID: z.string(),
@@ -240,9 +232,10 @@ export const modelRowFromDiscovery = (model: DiscoveredModel): ModelRow => {
   const context = model.limit?.context ?? metadata?.limit?.context;
   const output = model.limit?.output ?? metadata?.limit?.output;
   const capabilities = resolveDiscoveredCapabilities(model.capabilities, metadata?.capabilities);
-  const describedByProvider = Boolean(model.limit || model.capabilities);
+  const describedByProvider = Boolean(model.limit || model.capabilities || model.cost);
   return {
     ...createModelRow(),
+    ...discoveredPrices(model.cost),
     id: model.id,
     name: model.name !== model.id ? model.name : (metadata?.name ?? model.id),
     contextWindow: context ? String(context) : '',
